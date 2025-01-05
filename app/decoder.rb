@@ -1,83 +1,99 @@
 class Decoder
-  DECODE_INT_REGEX = /i(?<int>-?\d+)e/
-
   class << self
-    def execute(bencoded_value)
-      decode(bencoded_value, 0).first
+    def execute(stream)
+      decode(stream, 0).first
     end
 
     private
 
-    def decode(bencoded_value, offset)
-      bencode_type_id = bencoded_value[offset].chr
+    def decode(stream, offset)
+      stream.seek(offset)
+      bencode_type_id = stream.read(1) # stream[offset].chr
 
       value, offset = case bencode_type_id
                       when 'i'
-                        decode_int(bencoded_value, offset)
+                        decode_int(stream, offset + 1)
                       when 'l'
-                        decode_list(bencoded_value, offset)
+                        decode_list(stream, offset + 1)
                       when 'd'
-                        decode_dict(bencoded_value, offset)
+                        decode_dict(stream, offset + 1)
                       else
-                        decode_str(bencoded_value, offset)
+                        decode_str(stream, offset)
                       end
       [value, offset]
     end
 
-    def decode_int(value, offset)
-      end_idx = value.index('e', offset)
-      raise ArgumentError, 'Invalid Integer' unless end_idx
+    def decode_int(stream, offset)
+      stream.seek(offset)
 
-      match = DECODE_INT_REGEX.match(value[offset..end_idx])
-      raise ArgumentError, 'Invalid Integer' unless match
+      int_bytes = []
+      byte = nil
+      loop do
+        byte = stream.read(1)
+        break if byte == 'e' || byte.nil?
 
-      match_val = match['int']
-      raise ArgumentError, 'Leading Zeros Not Allowed' if match_val.length > 1 && match_val[0] == '0'
+        int_bytes << byte.ord
+      end
 
-      [match_val.to_i, end_idx + 1]
+      raise ArgumentError, 'Invalid Integer' unless byte
+
+      int_val = int_bytes.pack('c*').to_i
+
+      [int_val, stream.pos]
     end
 
-    def decode_str(value, offset)
-      start_idx = value.index(':', offset)
-      raise ArgumentError, 'Invalid encoded value' unless start_idx
+    def decode_str(stream, offset)
+      stream.seek(offset)
+      length_bytes = []
 
-      length = value[offset...start_idx]
-      raise ArgumentError, 'Invalid string length' unless length.match?(/\d+/)
+      byte = nil
+      loop do
+        byte = stream.read(1)
+        break if byte == ':' || byte.nil?
 
-      offset = (start_idx + 1 + length.to_i)
-      str = value[start_idx + 1...offset]
+        length_bytes << byte.ord
+      end
 
-      [str, offset]
+      raise ArgumentError, 'Invalid encoded value' unless byte
+
+      length = length_bytes.pack('c*').to_i
+      str = stream.read(length)
+
+      [str, stream.pos]
     end
 
-    def decode_list(value, offset)
+    def decode_list(stream, offset)
       list = []
-      offset += 1
 
-      while offset < value.length && value[offset] != 'e'
-        item, offset = decode(value, offset)
+      loop do
+        stream.seek(offset)
+        break if ['e', nil].include?(stream.read(1))
+
+        item, offset = decode(stream, offset)
         list << item
       end
 
-      [list, offset + 1]
+      [list, stream.pos]
     end
 
-    def decode_dict(value, offset)
+    def decode_dict(stream, offset)
       dict = {}
-      offset += 1
       dict_key = nil
 
-      while offset < value.length && value[offset] != 'e'
+      loop do
+        stream.seek(offset)
+        break if ['e', nil].include?(stream.read(1))
+
         if dict_key.nil?
-          dict_key, offset = decode(value, offset)
+          dict_key, offset = decode(stream, offset)
         else
-          dict_val, offset = decode(value, offset)
+          dict_val, offset = decode(stream, offset)
           dict[dict_key.to_sym] = dict_val
           dict_key = nil
         end
       end
 
-      [dict, offset + 1]
+      [dict, stream.pos]
     end
   end
 end

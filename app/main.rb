@@ -1,5 +1,8 @@
 require 'json'
+require 'digest'
+require 'stringio'
 require_relative './decoder'
+require_relative './encoder'
 
 if ARGV.length < 2
   puts 'Usage: your_bittorrent.sh <command> <args>'
@@ -14,14 +17,20 @@ if command == 'decode'
 
   # Uncomment this block to pass the first stage
   encoded_str = ARGV[1]
-  decoded_str = Decoder.execute(encoded_str)
+  decoded_str = Decoder.execute(StringIO.new(encoded_str))
   puts JSON.generate(decoded_str)
 end
 
 if command == 'info'
   path = ARGV[1]
   # TODO: Validation
-  torrent_content = Decoder.execute(File.read(path))
-  puts "Tracker URL: #{torrent_content[:announce]}"
-  puts "Length: #{torrent_content.dig(:info, :length)}"
+  File.open(path) do |file|
+    torrent_content = Decoder.execute(file)
+    encoded_info = Encoder.execute(torrent_content[:info])
+    info_hash = Digest::SHA1.hexdigest(encoded_info)
+
+    puts "Tracker URL: #{torrent_content[:announce]}"
+    puts "Length: #{torrent_content.dig(:info, :length)}"
+    puts "Info Hash: #{info_hash}"
+  end
 end
