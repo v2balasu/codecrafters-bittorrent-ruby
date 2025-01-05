@@ -59,7 +59,7 @@ class Decoder
 
       raise ArgumentError, 'Invalid List' unless value[offset] == 'e'
 
-      [list, offset]
+      [list, offset + 1]
     end
 
     def decode_dict(value, offset)
@@ -79,7 +79,7 @@ class Decoder
 
       raise ArgumentError, 'Invalid Dictionary' unless value[offset] == 'e'
 
-      [dict, offset]
+      [dict, offset + 1]
     end
   end
 end
