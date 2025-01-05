@@ -17,3 +17,11 @@ if command == 'decode'
   decoded_str = Decoder.execute(encoded_str)
   puts JSON.generate(decoded_str)
 end
+
+if command == 'info'
+  path = ARGV[1]
+  # TODO: Validation
+  torrent_content = Decoder.execute(File.read(path))
+  puts "Tracker URL: #{torrent_content[:announce]}"
+  puts "Length: #{torrent_content.dig(:info, :length)}"
+end
