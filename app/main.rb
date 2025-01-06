@@ -1,6 +1,8 @@
 require 'json'
 require 'digest'
 require 'stringio'
+require 'securerandom'
+require 'net/http'
 require_relative './decoder'
 require_relative './encoder'
 
@@ -43,4 +45,38 @@ if command == 'info'
     puts "Piece Length: #{piece_length}"
     puts "Piece Hashes: #{piece_hashes.join("\n")}"
   end
+end
+
+if command == 'peers'
+  path = ARGV[1]
+  torrent_meta = File.open(path) { |file| Decoder.execute(file) }
+
+  params = {
+    info_hash: Digest::SHA1.digest(Encoder.execute(torrent_meta[:info])),
+    peer_id: SecureRandom.bytes(20),
+    port: 6881,
+    uploaded: 0,
+    downloaded: 0,
+    left: torrent_meta.dig(:info, :length),
+    compact: 1
+  }
+  uri = URI(torrent_meta[:announce])
+  uri.query = URI.encode_www_form(params)
+
+  res_stream = StringIO.new
+  Net::HTTP.get_response(uri) { |res| res.read_body(res_stream) }
+
+  res_info = Decoder.execute(res_stream)
+  peers = res_info[:peers]
+  peer_address = []
+
+  offset = 0
+  while offset < peers.length
+    ip_address = peers.slice(offset, 4).unpack('C*').join('.')
+    port = peers.slice(offset + 4, 2).unpack1('n')
+    offset += 6
+    peer_address << "#{ip_address}:#{port}"
+  end
+
+  puts peer_address.join("\n")
 end
