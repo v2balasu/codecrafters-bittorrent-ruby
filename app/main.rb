@@ -80,3 +80,25 @@ if command == 'peers'
 
   puts peer_address.join("\n")
 end
+
+if command == 'handshake'
+  _, path, peer_address = ARGV
+  peer_ip, peer_port = peer_address.split(':')
+  torrent_meta = File.open(path) { |file| Decoder.execute(file) }
+
+  handshake = [
+    19,
+    'BitTorrent protocol'.bytes,
+    Array.new(8, 0),
+    Digest::SHA1.digest(Encoder.execute(torrent_meta[:info])).bytes,
+    SecureRandom.bytes(20).bytes
+  ].flatten.pack('C*')
+
+  socket = TCPSocket.new(peer_ip, peer_port.to_i)
+  socket.write(handshake)
+  res = socket.read(68)
+  socket.close
+
+  peer_id = res[48..].unpack1('H*')
+  puts "Peer ID: #{peer_id}"
+end
