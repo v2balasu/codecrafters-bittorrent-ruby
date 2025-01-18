@@ -1,12 +1,9 @@
 require 'json'
-require 'digest'
 require 'stringio'
 require 'securerandom'
 require 'net/http'
 require_relative './decoder'
-require_relative './encoder'
-
-TorrentInfo = Struct.new(:metadata, :tracker_url, :info_length, :info_hash, :info_digest, :pieces_length, :piece_hashes)
+require_relative './torrent_file_info'
 
 def main
   if ARGV.length < 2
@@ -17,7 +14,7 @@ def main
   command = ARGV[0]
   decode(ARGV[1]) if command == 'decode'
 
-  torrent_info = parse_torrent_info(ARGV[1])
+  torrent_info = TorrentFileInfo.parse(ARGV[1])
 
   case command
   when 'info'
@@ -95,33 +92,6 @@ def print_handshake(torrent_info)
 
   peer_id = res[48..].unpack1('H*')
   puts "Peer ID: #{peer_id}"
-end
-
-def parse_torrent_info(path)
-  metadata = File.open(path) { |file| Decoder.execute(file) }
-
-  encoded_info = Encoder.execute(metadata[:info])
-  info_hash = Digest::SHA1.hexdigest(encoded_info)
-  info_digest = Digest::SHA1.digest(encoded_info)
-  piece_length = metadata.dig(:info, :"piece length")
-  pieces = metadata.dig(:info, :pieces)
-
-  offset = 0
-  piece_hashes = []
-  while offset < pieces.length
-    piece_hashes << pieces[offset...(offset + 20)].unpack('H*')
-    offset += 20
-  end
-
-  TorrentInfo.new(
-    metadata,
-    metadata[:announce],
-    metadata.dig(:info, :length),
-    info_hash,
-    info_digest,
-    piece_length,
-    piece_hashes
-  )
 end
 
 main
