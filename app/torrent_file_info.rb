@@ -27,7 +27,7 @@ class TorrentFileInfo
       info_hash,
       info_digest,
       piece_length,
-      piece_hashes
+      piece_hashes.flatten
     )
   end
 
