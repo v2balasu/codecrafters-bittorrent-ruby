@@ -5,6 +5,7 @@ require 'net/http'
 require_relative './decoder'
 require_relative './torrent_file_info'
 require_relative './peer_connection'
+require_relative './downloader'
 
 DEFAULT_PIECE_BLOCK_SIZE = 16 * 1024
 
@@ -68,40 +69,13 @@ def download_piece
   piece_index = ARGV[4]&.to_i
 
   torrent_info = TorrentFileInfo.parse(torrent_path)
-  expected_hash = torrent_info.piece_hashes[piece_index]
-
   peers = query_peers(torrent_info)
   peer_ip, peer_port = peers.first.values_at(:ip_address, :port)
 
-  content = ''
-  file_bytes_to_read = torrent_info.info_length - piece_index * torrent_info.pieces_length
-
   PeerConnection.open(peer_ip, peer_port, torrent_info) do |conn|
-    raise 'Expected bitfield message' unless conn.read_message[:type] == MessageTypes::BITFIELD
-
-    conn.send_message(MessageTypes::INTERESTED)
-    raise 'Expected UNCHOKE message' unless conn.read_message[:type] == MessageTypes::UNCHOKE
-
-    offset = 0
-    block_size = [DEFAULT_PIECE_BLOCK_SIZE, file_bytes_to_read].min
-
-    while block_size.positive?
-      payload = [piece_index, offset, block_size].flatten.pack('N*')
-      conn.send_message(MessageTypes::REQUEST, payload)
-
-      piece_res = conn.read_message
-      content << piece_res[:payload][8..]
-
-      offset = content.bytes.length
-      block_size = [DEFAULT_PIECE_BLOCK_SIZE,
-                    torrent_info.pieces_length - content.bytes.length,
-                    file_bytes_to_read - content.bytes.length].min
-    end
+    downloader = Downloader.new
+    downloader.download_piece(conn, torrent_info, output_path, piece_index)
   end
-
-  raise 'Invalid hash' unless Digest::SHA1.hexdigest(content) == expected_hash
-
-  File.write(output_path, content)
 end
 
 def query_peers(torrent_info)
