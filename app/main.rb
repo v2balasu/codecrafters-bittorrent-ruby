@@ -28,6 +28,8 @@ def main
     print_handshake
   when 'download_piece'
     download_piece
+  when 'download'
+    download_full
   else
     raise NotImplementedError
   end
@@ -73,9 +75,19 @@ def download_piece
   peer_ip, peer_port = peers.first.values_at(:ip_address, :port)
 
   PeerConnection.open(peer_ip, peer_port, torrent_info) do |conn|
-    downloader = Downloader.new
-    downloader.download_piece(conn, torrent_info, output_path, piece_index)
+    output_content = Downloader.download_piece(conn, piece_index, torrent_info)
+    File.open(output_path, 'w') do |file|
+      file.write(output_content)
+    end
   end
+end
+
+def download_full
+  output_path, torrent_path = ARGV[2..4]
+  torrent_info = TorrentFileInfo.parse(torrent_path)
+  peer_addresses = query_peers(torrent_info)
+  downloader = Downloader.new
+  downloader.download_full(output_path, peer_addresses, torrent_info)
 end
 
 def query_peers(torrent_info)

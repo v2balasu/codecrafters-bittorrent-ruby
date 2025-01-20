@@ -36,8 +36,12 @@ class PeerConnection
     @socket.write(msg)
   end
 
+  def close
+    @socket.close
+  end
+
   class << self
-    def open(ip_address, port, torrent_info)
+    def open(ip_address, port, torrent_info, &block)
       handshake = [
         19,
         'BitTorrent protocol'.bytes,
@@ -50,10 +54,12 @@ class PeerConnection
       socket.write(handshake)
       res = socket.read(68)
       peer_id = res[48..].unpack1('H*')
-
       conn = new(socket, peer_id)
+
+      return conn unless block
+
       yield conn
-      socket.close
+      conn.close
     end
 
     private :new
