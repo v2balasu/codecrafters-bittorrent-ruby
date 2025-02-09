@@ -30,6 +30,8 @@ def main
     download_piece
   when 'download'
     download_full
+  when 'magnet_parse'
+    print_magnet_info
   else
     raise NotImplementedError
   end
@@ -88,6 +90,25 @@ def download_full
   peer_addresses = query_peers(torrent_info)
   downloader = Downloader.new
   downloader.download_full(output_path, peer_addresses, torrent_info)
+end
+
+def print_magnet_info
+  magnet_link = ARGV[1]
+  raise 'Magnet link is required' unless magnet_link
+
+  query_params = URI(magnet_link)
+                 .query
+                 .split('&')
+                 .each_with_object({}) do |param, hash|
+                   pair = param.split('=')
+                   hash[pair.first.to_sym] = URI.decode_www_form_component(pair.last)
+                 end
+
+  tracker_url = query_params[:tr]
+  info_hash = query_params[:xt]&.split(':')&.last
+
+  puts "Tracker URL: #{tracker_url}"
+  puts "Info Hash: #{info_hash}"
 end
 
 def query_peers(torrent_info)
