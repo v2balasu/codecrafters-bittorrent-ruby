@@ -124,7 +124,7 @@ def query_peers(metadata)
     port: 6881,
     uploaded: 0,
     downloaded: 0,
-    left: metadata.is_a?(TorrentFileInfo) ? torrent_info.info_length : 999,
+    left: metadata.is_a?(TorrentFileInfo) ? metadata.info_length : 999,
     compact: 1
   }
 
