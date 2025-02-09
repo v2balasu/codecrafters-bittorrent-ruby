@@ -41,12 +41,15 @@ class PeerConnection
   end
 
   class << self
-    def open(ip_address, port, torrent_info, &block)
+    def open(ip_address, port, metadata, &block)
+      reserved_bytes = Array.new(8, 0)
+      reserved_bytes[-3] = 16 if metadata.is_a?(MagnetUrlInfo)
+
       handshake = [
         19,
         'BitTorrent protocol'.bytes,
-        Array.new(8, 0),
-        torrent_info.info_digest.bytes,
+        reserved_bytes,
+        metadata.info_digest.bytes,
         SecureRandom.bytes(20).bytes
       ].flatten.pack('C*')
 

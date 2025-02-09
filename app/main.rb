@@ -6,6 +6,7 @@ require_relative './decoder'
 require_relative './torrent_file_info'
 require_relative './peer_connection'
 require_relative './downloader'
+require_relative './magnet_url_info'
 
 DEFAULT_PIECE_BLOCK_SIZE = 16 * 1024
 
@@ -32,6 +33,8 @@ def main
     download_full
   when 'magnet_parse'
     print_magnet_info
+  when 'magnet_handshake'
+    print_magnet_handshake
   else
     raise NotImplementedError
   end
@@ -96,33 +99,36 @@ def print_magnet_info
   magnet_link = ARGV[1]
   raise 'Magnet link is required' unless magnet_link
 
-  query_params = URI(magnet_link)
-                 .query
-                 .split('&')
-                 .each_with_object({}) do |param, hash|
-                   pair = param.split('=')
-                   hash[pair.first.to_sym] = URI.decode_www_form_component(pair.last)
-                 end
+  magnet_url_info = MagnetUrlInfo.parse_from_link(magnet_link)
 
-  tracker_url = query_params[:tr]
-  info_hash = query_params[:xt]&.split(':')&.last
-
-  puts "Tracker URL: #{tracker_url}"
-  puts "Info Hash: #{info_hash}"
+  puts "Tracker URL: #{magnet_url_info.tracker_url}"
+  puts "Info Hash: #{magnet_url_info.info_hash}"
 end
 
-def query_peers(torrent_info)
+def print_magnet_handshake
+  magnet_link = ARGV[1]
+  raise 'Magnet link is required' unless magnet_link
+
+  magnet_url_info = MagnetUrlInfo.parse_from_link(magnet_link)
+  peer = query_peers(magnet_url_info).first
+
+  PeerConnection.open(peer[:ip_address], peer[:port], magnet_url_info) do |conn|
+    puts "Peer ID: #{conn.peer_id}"
+  end
+end
+
+def query_peers(metadata)
   params = {
-    info_hash: torrent_info.info_digest,
+    info_hash: metadata.info_digest,
     peer_id: SecureRandom.bytes(20),
     port: 6881,
     uploaded: 0,
     downloaded: 0,
-    left: torrent_info.info_length,
+    left: metadata.is_a?(TorrentFileInfo) ? torrent_info.info_length : 999,
     compact: 1
   }
 
-  uri = URI(torrent_info.tracker_url)
+  uri = URI(metadata.tracker_url)
   uri.query = URI.encode_www_form(params)
 
   res_stream = StringIO.new
