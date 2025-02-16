@@ -1,7 +1,7 @@
 class Decoder
   class << self
-    def execute(stream)
-      decode(stream, 0).first
+    def execute(stream, offset = 0)
+      decode(stream, offset).first
     end
 
     private

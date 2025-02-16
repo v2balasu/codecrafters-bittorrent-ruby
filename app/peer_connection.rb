@@ -41,6 +41,10 @@ class PeerConnection
     { type: type, payload: payload, messsage_id: messsage_id }
   end
 
+  def read(length)
+    @socket.read(length)
+  end
+
   def send_message(type, payload = nil)
     length = 1 + (payload.nil? ? 0 : payload.bytes.length)
     msg = [length, type, payload&.bytes]

@@ -148,8 +148,6 @@ def print_magnet_info
   PeerConnection.open(peer[:ip_address], peer[:port], magnet_url_info) do |conn|
     raise 'Expected Bitfield response' unless conn.read_message[:type] == MessageTypes::BITFIELD
 
-    puts "Peer ID: #{conn.peer_id}"
-
     if conn.supports_extensions?
       extension_msg = Encoder.execute({
                                         "m": {
@@ -168,8 +166,16 @@ def print_magnet_info
       res = conn.read_message
       raise 'Expected Extension Response' unless handshake_resp[:type] == MessageTypes::EXTENDED
 
-      meta_info = Decoder.execute(StringIO.new(res[:payload]))
-      pp meta_info
+      res_stream = StringIO.new(res[:payload])
+      _meta_piece_info = Decoder.execute(res_stream)
+      metadata = { info: Decoder.execute(res_stream, res_stream.pos) }
+      torrent_info = TorrentFileInfo.from_metadata(metadata)
+
+      puts "Tracker URL: #{torrent_info.tracker_url}"
+      puts "Length: #{torrent_info.info_length}"
+      puts "Info Hash: #{torrent_info.info_hash}"
+      puts "Piece Length: #{torrent_info.pieces_length}"
+      puts "Piece Hashes: #{torrent_info.piece_hashes.join("\n")}"
     end
   end
 end

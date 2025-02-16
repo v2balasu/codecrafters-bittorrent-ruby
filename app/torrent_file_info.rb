@@ -6,7 +6,10 @@ class TorrentFileInfo
 
   def self.parse(file_path)
     metadata = File.open(file_path) { |file| Decoder.execute(file) }
+    from_metadata(metadata)
+  end
 
+  def self.from_metadata(metadata)
     encoded_info = Encoder.execute(metadata[:info])
     info_hash = Digest::SHA1.hexdigest(encoded_info)
     info_digest = Digest::SHA1.digest(encoded_info)
