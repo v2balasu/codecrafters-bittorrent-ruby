@@ -37,6 +37,8 @@ def main
     print_magnet_handshake
   when 'magnet_info'
     print_magnet_info
+  when 'magnet_download_piece'
+    magnet_download_piece
   else
     raise NotImplementedError
   end
@@ -143,9 +145,52 @@ def print_magnet_info
   raise 'Magnet link is required' unless magnet_link
 
   magnet_url_info = MagnetUrlInfo.parse_from_link(magnet_link)
-  peer = query_peers(magnet_url_info).first
+  peers = query_peers(magnet_url_info)
+  peer_ip, peer_port = peers.first.values_at(:ip_address, :port)
+  torrent_info = fetch_magnet_torrent_info(peer_ip, peer_port, magnet_url_info)
 
-  PeerConnection.open(peer[:ip_address], peer[:port], magnet_url_info) do |conn|
+  puts "Tracker URL: #{torrent_info.tracker_url}"
+  puts "Length: #{torrent_info.info_length}"
+  puts "Info Hash: #{torrent_info.info_hash}"
+  puts "Piece Length: #{torrent_info.pieces_length}"
+  puts "Piece Hashes: #{torrent_info.piece_hashes.join("\n")}"
+end
+
+def download_piece
+  output_path, torrent_path = ARGV[2..4]
+  piece_index = ARGV[4]&.to_i
+
+  torrent_info = TorrentFileInfo.parse(torrent_path)
+  peers = query_peers(torrent_info)
+  peer_ip, peer_port = peers.first.values_at(:ip_address, :port)
+
+  PeerConnection.open(peer_ip, peer_port, torrent_info) do |conn|
+    output_content = Downloader.download_piece(conn, piece_index, torrent_info)
+    File.open(output_path, 'w') do |file|
+      file.write(output_content)
+    end
+  end
+end
+
+def magnet_download_piece
+  output_path, magnet_link = ARGV[2..4]
+  piece_index = ARGV[4]&.to_i
+
+  magnet_url_info = MagnetUrlInfo.parse_from_link(magnet_link)
+  peers = query_peers(magnet_url_info)
+  peer_ip, peer_port = peers.first.values_at(:ip_address, :port)
+  torrent_info = fetch_magnet_torrent_info(peer_ip, peer_port, magnet_url_info)
+
+  PeerConnection.open(peer_ip, peer_port, torrent_info) do |conn|
+    output_content = Downloader.download_piece(conn, piece_index, torrent_info)
+    File.open(output_path, 'w') do |file|
+      file.write(output_content)
+    end
+  end
+end
+
+def fetch_magnet_torrent_info(ip_address, port, magnet_url_info)
+  PeerConnection.open(ip_address, port, magnet_url_info) do |conn|
     raise 'Expected Bitfield response' unless conn.read_message[:type] == MessageTypes::BITFIELD
 
     if conn.supports_extensions?
@@ -171,13 +216,7 @@ def print_magnet_info
 
       metadata = { info: Decoder.execute(res_stream, res_stream.pos) }
       metadata.merge!(announce: magnet_url_info.tracker_url)
-      torrent_info = TorrentFileInfo.from_metadata(metadata)
-
-      puts "Tracker URL: #{torrent_info.tracker_url}"
-      puts "Length: #{torrent_info.info_length}"
-      puts "Info Hash: #{torrent_info.info_hash}"
-      puts "Piece Length: #{torrent_info.pieces_length}"
-      puts "Piece Hashes: #{torrent_info.piece_hashes.join("\n")}"
+      return TorrentFileInfo.from_metadata(metadata)
     end
   end
 end
