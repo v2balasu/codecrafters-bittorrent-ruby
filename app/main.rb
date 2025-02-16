@@ -39,6 +39,8 @@ def main
     print_magnet_info
   when 'magnet_download_piece'
     magnet_download_piece
+  when 'magnet_download'
+    magnet_download_full
   else
     raise NotImplementedError
   end
@@ -95,6 +97,17 @@ def download_full
   output_path, torrent_path = ARGV[2..4]
   torrent_info = TorrentFileInfo.parse(torrent_path)
   peer_addresses = query_peers(torrent_info)
+  downloader = Downloader.new
+  downloader.download_full(output_path, peer_addresses, torrent_info)
+end
+
+def magnet_download_full
+  output_path, magnet_link = ARGV[2..4]
+  magnet_url_info = MagnetUrlInfo.parse_from_link(magnet_link)
+  peer_addresses = query_peers(magnet_url_info)
+  peer_ip, peer_port = peer_addresses.first.values_at(:ip_address, :port)
+  torrent_info = fetch_magnet_torrent_info(peer_ip, peer_port, magnet_url_info)
+
   downloader = Downloader.new
   downloader.download_full(output_path, peer_addresses, torrent_info)
 end
