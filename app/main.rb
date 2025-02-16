@@ -32,9 +32,11 @@ def main
   when 'download'
     download_full
   when 'magnet_parse'
-    print_magnet_info
+    print_magnet_meta_info
   when 'magnet_handshake'
     print_magnet_handshake
+  when 'magnet_info'
+    print_magnet_info
   else
     raise NotImplementedError
   end
@@ -95,7 +97,7 @@ def download_full
   downloader.download_full(output_path, peer_addresses, torrent_info)
 end
 
-def print_magnet_info
+def print_magnet_meta_info
   magnet_link = ARGV[1]
   raise 'Magnet link is required' unless magnet_link
 
@@ -132,6 +134,42 @@ def print_magnet_handshake
       peer_meta_ext_id = peer_dict.dig(:m, :ut_metadata)
 
       puts "Peer Metadata Extension ID: #{peer_meta_ext_id}"
+    end
+  end
+end
+
+def print_magnet_info
+  magnet_link = ARGV[1]
+  raise 'Magnet link is required' unless magnet_link
+
+  magnet_url_info = MagnetUrlInfo.parse_from_link(magnet_link)
+  peer = query_peers(magnet_url_info).first
+
+  PeerConnection.open(peer[:ip_address], peer[:port], magnet_url_info) do |conn|
+    raise 'Expected Bitfield response' unless conn.read_message[:type] == MessageTypes::BITFIELD
+
+    puts "Peer ID: #{conn.peer_id}"
+
+    if conn.supports_extensions?
+      extension_msg = Encoder.execute({
+                                        "m": {
+                                          "ut_metadata": 16
+                                        }
+                                      })
+
+      conn.send_extension_message(ExtendedMessageIDs::HANDSHAKE, extension_msg)
+      handshake_resp = conn.read_message
+      raise 'Expected Extension Response' unless handshake_resp[:type] == MessageTypes::EXTENDED
+
+      peer_dict = Decoder.execute(StringIO.new(handshake_resp[:payload]))
+      peer_meta_ext_id = peer_dict.dig(:m, :ut_metadata)
+
+      conn.send_extension_message(peer_meta_ext_id, Encoder.execute({ 'msg_type': 0, 'piece': 0 }))
+      res = conn.read_message
+      raise 'Expected Extension Response' unless handshake_resp[:type] == MessageTypes::EXTENDED
+
+      meta_info = Decoder.execute(StringIO.new(res[:payload]))
+      pp meta_info
     end
   end
 end
