@@ -11,6 +11,10 @@ class MessageTypes
   EXTENDED = 20
 end
 
+class ExtendedMessageIDs
+  HANDSHAKE = 0
+end
+
 class PeerConnection
   attr_reader :peer_id
 
@@ -37,6 +41,15 @@ class PeerConnection
     msg = [length, type, payload&.bytes]
           .flatten
           .compact
+          .pack('NC*')
+
+    @socket.write(msg)
+  end
+
+  def send_extension_message(message_id, payload)
+    length = 2 + payload.bytes.length
+    msg = [length, MessageTypes::EXTENDED, message_id, payload.bytes]
+          .flatten
           .pack('NC*')
 
     @socket.write(msg)

@@ -122,8 +122,7 @@ def print_magnet_handshake
                                         }
                                       })
 
-      msg_body = [0, extension_msg.bytes].flatten.pack('C*')
-      conn.send_message(MessageTypes::EXTENDED, msg_body)
+      conn.send_extension_message(ExtendedMessageIDs::HANDSHAKE, extension_msg)
       res = conn.read_message
       raise 'Expected Extension Response' unless res[:type] == MessageTypes::EXTENDED
     end
