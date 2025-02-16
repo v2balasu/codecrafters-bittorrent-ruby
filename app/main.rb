@@ -168,7 +168,9 @@ def print_magnet_info
 
       res_stream = StringIO.new(res[:payload])
       _meta_piece_info = Decoder.execute(res_stream)
+
       metadata = { info: Decoder.execute(res_stream, res_stream.pos) }
+      metadata.merge!(announce: magnet_url_info.tracker_url)
       torrent_info = TorrentFileInfo.from_metadata(metadata)
 
       puts "Tracker URL: #{torrent_info.tracker_url}"
