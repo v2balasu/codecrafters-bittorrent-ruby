@@ -115,6 +115,8 @@ def print_magnet_handshake
   PeerConnection.open(peer[:ip_address], peer[:port], magnet_url_info) do |conn|
     raise 'Expected Bitfield response' unless conn.read_message[:type] == MessageTypes::BITFIELD
 
+    puts "Peer ID: #{conn.peer_id}"
+
     if conn.supports_extensions?
       extension_msg = Encoder.execute({
                                         "m": {
@@ -125,9 +127,12 @@ def print_magnet_handshake
       conn.send_extension_message(ExtendedMessageIDs::HANDSHAKE, extension_msg)
       res = conn.read_message
       raise 'Expected Extension Response' unless res[:type] == MessageTypes::EXTENDED
-    end
 
-    puts "Peer ID: #{conn.peer_id}"
+      peer_dict = Decoder.execute(StringIO.new(res[:payload]))
+      peer_meta_ext_id = peer_dict.dig(:m, :ut_metadata)
+
+      puts "Peer Metadata Extension ID: #{peer_meta_ext_id}"
+    end
   end
 end
 

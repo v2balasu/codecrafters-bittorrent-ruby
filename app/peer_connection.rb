@@ -33,7 +33,12 @@ class PeerConnection
     type = @socket.read(1).ord
     payload = length == 1 ? nil : @socket.read(length - 1)
 
-    { type: type, payload: payload }
+    if type == MessageTypes::EXTENDED
+      messsage_id = payload.bytes[0]
+      payload = payload.bytes[1..].pack('C*')
+    end
+
+    { type: type, payload: payload, messsage_id: messsage_id }
   end
 
   def send_message(type, payload = nil)
