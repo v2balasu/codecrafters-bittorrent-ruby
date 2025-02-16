@@ -8,14 +8,20 @@ class MessageTypes
   REQUEST = 6
   PIECE = 7
   CANCEL = 8
+  EXTENDED = 20
 end
 
 class PeerConnection
   attr_reader :peer_id
 
-  def initialize(socket, peer_id)
+  def supports_extensions?
+    (@flags[5] & 0x10).positive?
+  end
+
+  def initialize(socket, peer_id, flags)
     @socket = socket
     @peer_id = peer_id
+    @flags = flags
   end
 
   def read_message
@@ -56,8 +62,11 @@ class PeerConnection
       socket = TCPSocket.new(ip_address, port)
       socket.write(handshake)
       res = socket.read(68)
+
       peer_id = res[48..].unpack1('H*')
-      conn = new(socket, peer_id)
+      flags = res[20...28].unpack('C*')
+
+      conn = new(socket, peer_id, flags)
 
       return conn unless block
 
